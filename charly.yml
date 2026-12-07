@@ -117,9 +117,6 @@ check-pod-crabbox-desktop-serves:
         lifecycle: test
         description: >-
             R10 witness for the pod-crabbox-desktop lease image: a disposable container built from the image runs the base lease's direct-mode entrypoint, and the bed drives the desktop in three steps — ABSENCE (Xvnc, the starter and the pinned noVNC web root are installed but nothing serves; 5901 and 6080 are silent and the lease refuses the key), PERFORM (the shared bootstrap consumes authorized_keys, lease.env and bootstrap.sh, and the lease user starts `crabbox-start-desktop` over SSH on 2222), and PRESENCE (the TigerVNC server answers the RFB protocol with the 1920x1080 depth-24 framebuffer the config pins, that framebuffer carries a rendered desktop and not a blank root, noVNC's web root answers over HTTP on loopback 6080, the websockify proxy forwards the same server's RFB banner, the session bus and every Xfce client it starts run in display :1 as the lease user, and the lease holds over SSH as `crabbox` with passwordless sudo and the readiness hook exiting 0). An image whose desktop never starts, a blank display, a public bind, an unapplied input, a missing listener, login user, sudo grant or readiness hook fails the bed; a venue that is not answering fails the absence step instead of reading as "nothing started yet". The containerd LEASE venue (opencharly/charly#1109), the Docker-compatible socket (opencharly/pod-crabbox-nested#1) and the Wayland session are explicitly not claimed.
-        volume:
-            - name: lease-inputs
-              type: volume
         plan:
             - check: absence — the desktop is installed but NOT serving, and the lease refuses the freshly generated key
               id: desktop-absent-before-start
@@ -171,10 +168,9 @@ check-pod-crabbox-desktop-serves:
                     # A stale display lock makes every later start refuse
                     # display :1, so drop it with the session that held it.
                     rm -f /tmp/.X1-lock /tmp/.X11-unix/X1
-                    # The plan runs at every check-live pass, and after
-                    # `charly update` the container is rebuilt while the named
-                    # input volume survives. The bed must measure its OWN
-                    # perform, never a leftover one.
+                    # The plan runs at every check-live pass. The inputs live in the
+                    # container and are rewritten on every pass, so the bed measures
+                    # its OWN perform, never a leftover one.
                     rm -f /crabbox/authorized_keys /crabbox/lease.env /crabbox/bootstrap.sh
                     # The contract user's home is the passwd entry's field,
                     # never a hardcoded path: this base adopts uid 1000 from
