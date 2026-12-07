@@ -51,8 +51,9 @@ desktop-vnc:
         # published number is restated here (one number, taken from the base
         # image's label). The VNC/noVNC ports are loopback-only and are not
         # published.
-        port:
-            - 2222
+        provide:
+            endpoint:
+                port-2222: {port: 2222}
         var:
             # The pinned upstream releases. The release TAG and the archive name
             # both carry the `v` for noVNC; the websockify archive does too.
@@ -143,26 +144,24 @@ desktop-vnc:
               id: desktop-vnc-tigervnc
               exit_status: 0
               command: >-
-                  test -x /usr/bin/Xvnc &&
-                  test -x /usr/bin/vncserver
+                test -x /usr/bin/Xvnc && test -x /usr/bin/vncserver
             - check: the TigerVNC server reports its version
               id: desktop-vnc-tigervnc-version
               exit_status: 0
               stdout:
-                  - contains: "TigerVNC"
+                - contains: "TigerVNC"
               # Xvnc writes its banner to stderr when stdout is not a terminal.
               command: Xvnc -version 2>&1
             - check: the Xfce session binary and its desktop entry are installed
               id: desktop-vnc-xfce-session
               exit_status: 0
               command: >-
-                  test -x /usr/bin/xfce4-session &&
-                  test -f /usr/share/xsessions/xfce.desktop
+                test -x /usr/bin/xfce4-session && test -f /usr/share/xsessions/xfce.desktop
             - check: the Xfce session package reports its installed version
               id: desktop-vnc-xfce-version
               exit_status: 0
               stdout:
-                  - contains: "xfce4-session"
+                - contains: "xfce4-session"
               # `xfce4-session --version` needs a DISPLAY; the package probe is the
               # deterministic form and still carries the version string.
               command: pacman -Q xfce4-session
@@ -170,46 +169,33 @@ desktop-vnc:
               id: desktop-vnc-dbus
               exit_status: 0
               command: >-
-                  command -v dbus-launch &&
-                  command -v dbus-run-session
+                command -v dbus-launch && command -v dbus-run-session
             - check: noVNC's pinned web root is installed at the websockify --web path
               id: desktop-vnc-novnc-web-root
               exit_status: 0
               command: >-
-                  test -f /usr/share/webapps/novnc/vnc.html &&
-                  test -f /usr/share/webapps/novnc/vnc_lite.html
+                test -f /usr/share/webapps/novnc/vnc.html && test -f /usr/share/webapps/novnc/vnc_lite.html
             - check: the pinned websockify module imports and its CLI runs
               id: desktop-vnc-websockify
               exit_status: 0
               stdout:
-                  - contains: "--web"
+                - contains: "--web"
               command: websockify --help
             - check: the Wayland desktop stack (labwc + wayvnc) is installed
               id: desktop-vnc-wayland
               exit_status: 0
               command: >-
-                  test -x /usr/bin/labwc &&
-                  test -x /usr/bin/wayvnc
+                test -x /usr/bin/labwc && test -x /usr/bin/wayvnc
             - check: the TigerVNC config selects Xfce, loopback only, and disabled VNC auth
               id: desktop-vnc-tigervnc-config
               exit_status: 0
               command: >-
-                  grep -qx 'session=xfce' /etc/tigervnc/vncserver-config-defaults &&
-                  grep -qx 'geometry=1920x1080' /etc/tigervnc/vncserver-config-defaults &&
-                  grep -qx 'depth=24' /etc/tigervnc/vncserver-config-defaults &&
-                  grep -qx 'localhost' /etc/tigervnc/vncserver-config-defaults &&
-                  grep -qx 'SecurityTypes=None' /etc/tigervnc/vncserver-config-defaults
+                grep -qx 'session=xfce' /etc/tigervnc/vncserver-config-defaults && grep -qx 'geometry=1920x1080' /etc/tigervnc/vncserver-config-defaults && grep -qx 'depth=24' /etc/tigervnc/vncserver-config-defaults && grep -qx 'localhost' /etc/tigervnc/vncserver-config-defaults && grep -qx 'SecurityTypes=None' /etc/tigervnc/vncserver-config-defaults
             - check: the desktop starter is executable, starts TigerVNC, and serves the noVNC web root on loopback 6080 to VNC 5901
               id: desktop-vnc-wrapper
               exit_status: 0
               command: >-
-                  test -x /usr/local/bin/crabbox-start-desktop &&
-                  grep -q -- 'vncserver' /usr/local/bin/crabbox-start-desktop &&
-                  grep -q -- '--web' /usr/local/bin/crabbox-start-desktop &&
-                  grep -q -- '/usr/share/webapps/novnc' /usr/local/bin/crabbox-start-desktop &&
-                  grep -q -- 'CRABBOX_NOVNC_PORT:-6080' /usr/local/bin/crabbox-start-desktop &&
-                  grep -q -- '5900 +' /usr/local/bin/crabbox-start-desktop &&
-                  grep -q -- '127.0.0.1:' /usr/local/bin/crabbox-start-desktop
+                test -x /usr/local/bin/crabbox-start-desktop && grep -q -- 'vncserver' /usr/local/bin/crabbox-start-desktop && grep -q -- '--web' /usr/local/bin/crabbox-start-desktop && grep -q -- '/usr/share/webapps/novnc' /usr/local/bin/crabbox-start-desktop && grep -q -- 'CRABBOX_NOVNC_PORT:-6080' /usr/local/bin/crabbox-start-desktop && grep -q -- '5900 +' /usr/local/bin/crabbox-start-desktop && grep -q -- '127.0.0.1:' /usr/local/bin/crabbox-start-desktop
             - check: the desktop starter establishes the session bus and runtime dir the Xfce session needs
               id: desktop-vnc-session-bus
               exit_status: 0
@@ -220,10 +206,7 @@ desktop-vnc:
               # out — owns this. The build container can prove the wrapper
               # carries it; only the disposable bed can prove a session starts.
               command: >-
-                  test -x /usr/bin/dbus-daemon &&
-                  grep -q -- 'XDG_RUNTIME_DIR' /usr/local/bin/crabbox-start-desktop &&
-                  grep -q -- 'dbus-daemon --session' /usr/local/bin/crabbox-start-desktop &&
-                  grep -q -- 'DBUS_SESSION_BUS_ADDRESS' /usr/local/bin/crabbox-start-desktop
+                test -x /usr/bin/dbus-daemon && grep -q -- 'XDG_RUNTIME_DIR' /usr/local/bin/crabbox-start-desktop && grep -q -- 'dbus-daemon --session' /usr/local/bin/crabbox-start-desktop && grep -q -- 'DBUS_SESSION_BUS_ADDRESS' /usr/local/bin/crabbox-start-desktop
             # ------------------------------------------------------------------
             # The inherited lease contract, probed at THIS image's boundary.
             # ------------------------------------------------------------------
@@ -231,17 +214,14 @@ desktop-vnc:
               id: desktop-vnc-lease-binaries
               exit_status: 0
               command: >-
-                  test -x /usr/sbin/sshd &&
-                  test -x /usr/local/libexec/crabbox/bootstrap.sh &&
-                  test -x /usr/local/libexec/crabbox/ready
+                test -x /usr/sbin/sshd && test -x /usr/local/libexec/crabbox/bootstrap.sh && test -x /usr/local/libexec/crabbox/ready
             - check: the inherited lease login user is crabbox at uid 1000
               id: desktop-vnc-lease-user
               exit_status: 0
               command: >-
-                  test "$(getent passwd 1000 | cut -d: -f1)" = crabbox
+                test "$(getent passwd 1000 | cut -d: -f1)" = crabbox
             - check: the inherited SSH drop-in names port 2222 and sshd parses it
               id: desktop-vnc-lease-sshd
               exit_status: 0
               command: >-
-                  grep -qx 'Port 2222' /etc/ssh/sshd_config.d/99-crabbox.conf &&
-                  /usr/sbin/sshd -t
+                grep -qx 'Port 2222' /etc/ssh/sshd_config.d/99-crabbox.conf && /usr/sbin/sshd -t
